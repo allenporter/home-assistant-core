@@ -176,6 +176,8 @@ class ZWaveBinarySensorEntityDescription(
 ):
     """Describe a Z-Wave binary sensor entity."""
 
+    is_on_fn: Callable[[ZwaveValue], bool] = lambda value: bool(value.value)
+
 
 @dataclass(frozen=True, kw_only=True)
 class NotificationZWaveJSEntityDescription(BinarySensorEntityDescription):
@@ -195,13 +197,6 @@ class KnownStateNotificationZWaveJSEntityDescription(
     is_on_fn: Callable[[ZwaveValue, str], bool | None] = (
         _notification_is_on_if_known_state
     )
-
-
-@dataclass(frozen=True, kw_only=True)
-class PropertyZWaveJSEntityDescription(ZWaveBinarySensorEntityDescription):
-    """Represent the entity description for property name sensors."""
-
-    on_states: tuple[str, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -508,10 +503,6 @@ async def async_setup_entry(
             entity = ZWaveLegacyDoorStateBinarySensor(config_entry, driver, info)
             entities.append(entity)
             _async_check_legacy_entity_repair(hass, driver, entity)
-        elif info.entity_class is ZWavePropertyBinarySensor and isinstance(
-            info.entity_description, PropertyZWaveJSEntityDescription
-        ):
-            entities.append(ZWavePropertyBinarySensor(config_entry, driver, info))
 
         async_add_entities(entities)
 
@@ -527,13 +518,15 @@ async def async_setup_entry(
 class ZWaveBooleanBinarySensor(ZWaveBaseEntity, BinarySensorEntity):
     """Representation of a Z-Wave binary_sensor."""
 
+    entity_description: ZWaveBinarySensorEntityDescription
+
     @property
     @override
     def is_on(self) -> bool | None:
         """Return if the sensor is on or off."""
         if self.info.primary_value.value is None:
             return None
-        return bool(self.info.primary_value.value)
+        return self.entity_description.is_on_fn(self.info.primary_value)
 
 
 class ZWaveNotificationBinarySensor(ZWaveBaseEntity, BinarySensorEntity):
@@ -672,20 +665,6 @@ class ZWaveOpeningStateBinarySensor(ZWaveBaseEntity, BinarySensorEntity):
             return None
 
 
-class ZWavePropertyBinarySensor(ZWaveBaseEntity, BinarySensorEntity):
-    """Representation of a Z-Wave binary_sensor from a property."""
-
-    entity_description: PropertyZWaveJSEntityDescription
-
-    @property
-    @override
-    def is_on(self) -> bool | None:
-        """Return if the sensor is on or off."""
-        if self.info.primary_value.value is None:
-            return None
-        return self.info.primary_value.value in self.entity_description.on_states
-
-
 OPENING_STATE_NOTIFICATION_SCHEMA = ZWaveValueDiscoverySchema(
     command_class={CommandClass.NOTIFICATION},
     property={"Access Control"},
@@ -729,6 +708,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
             # NotificationType 7: Home Security - State Id 3 (product cover removed)
             key=NOTIFICATION_HOME_SECURITY,
             name="Vibration",
+            translation_key="vibration",
             states={3},
             device_class=BinarySensorDeviceClass.VIBRATION,
         ),
@@ -793,6 +773,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="access_control_opening_state_tilted",
             name="Tilt",
+            translation_key="tilt",
             state_key=OpeningState.TILTED,
             parse_opening_state=_opening_state_is_tilted,
         ),
@@ -846,6 +827,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_state_simple_open",
             name="Window/door is open",
+            translation_key="window_door_open",
             state_key=AccessControlNotificationEvent.DOOR_STATE_WINDOW_DOOR_IS_OPEN,
             parse_opening_state=_opening_state_is_open_or_tilted,
             device_class=BinarySensorDeviceClass.DOOR,
@@ -872,6 +854,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_state_simple_closed",
             name="Window/door is closed",
+            translation_key="window_door_closed",
             state_key=AccessControlNotificationEvent.DOOR_STATE_WINDOW_DOOR_IS_CLOSED,
             parse_opening_state=_opening_state_is_closed,
             entity_registry_enabled_default=False,
@@ -897,6 +880,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_state_open",
             name="Window/door is open",
+            translation_key="window_door_open",
             state_key=AccessControlNotificationEvent.DOOR_STATE_WINDOW_DOOR_IS_OPEN,
             parse_opening_state=_opening_state_is_open,
             device_class=BinarySensorDeviceClass.DOOR,
@@ -923,6 +907,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_state_closed",
             name="Window/door is closed",
+            translation_key="window_door_closed",
             state_key=AccessControlNotificationEvent.DOOR_STATE_WINDOW_DOOR_IS_CLOSED,
             parse_opening_state=_opening_state_is_closed,
             entity_registry_enabled_default=False,
@@ -946,6 +931,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_state_open_regular",
             name="Window/door is open in regular position",
+            translation_key="window_door_open_regular",
             state_key=ACCESS_CONTROL_DOOR_STATE_OPEN_REGULAR,
             parse_opening_state=_opening_state_is_open,
             entity_registry_enabled_default=False,
@@ -969,6 +955,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_state_open_tilt",
             name="Window/door is open in tilt position",
+            translation_key="window_door_open_tilt",
             state_key=ACCESS_CONTROL_DOOR_STATE_OPEN_TILT,
             parse_opening_state=_opening_state_is_tilted,
             entity_registry_enabled_default=False,
@@ -992,6 +979,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
         entity_description=OpeningStateZWaveJSEntityDescription(
             key="legacy_access_control_door_tilt_state_tilted",
             name="Window/door is tilted",
+            translation_key="window_door_tilted",
             state_key=OpeningState.OPEN,
             parse_opening_state=_opening_state_is_tilted,
             entity_registry_enabled_default=False,
@@ -1166,9 +1154,10 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
             property={"Tilt"},
             type={ValueType.BOOLEAN},
         ),
-        entity_description=BinarySensorEntityDescription(
+        entity_description=ZWaveBinarySensorEntityDescription(
             key="window_door_is_tilted",
             name="Window/door is tilted",
+            translation_key="window_door_tilted",
             device_class=BinarySensorDeviceClass.WINDOW,
         ),
         entity_class=ZWaveBooleanBinarySensor,
@@ -1199,7 +1188,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
             property={"Any"},
             type={ValueType.BOOLEAN},
         ),
-        entity_description=BinarySensorEntityDescription(
+        entity_description=ZWaveBinarySensorEntityDescription(
             key="motion",
             name=None,
             device_class=BinarySensorDeviceClass.MOTION,
@@ -1362,13 +1351,13 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
             property={DOOR_STATUS_PROPERTY},
             type={ValueType.ANY},
         ),
-        entity_description=PropertyZWaveJSEntityDescription(
+        entity_description=ZWaveBinarySensorEntityDescription(
             key=DOOR_STATUS_PROPERTY,
-            on_states=("open",),
             device_class=BinarySensorDeviceClass.DOOR,
             name_source=ZWaveNameSource.VALUE_LABEL,
+            is_on_fn=lambda value: value.value == "open",
         ),
-        entity_class=ZWavePropertyBinarySensor,
+        entity_class=ZWaveBooleanBinarySensor,
     ),
     # Notification sensors
     # https://github.com/zwave-js/specs/blob/master/Registries/Notification%20Command%20Class%2C%20list%20of%20assigned%20Notifications.xlsx
@@ -1799,6 +1788,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
             # NotificationType 15: Water Valve - valve operation
             key=NOTIFICATION_WATER_VALVE,
             name="Valve",
+            translation_key="valve",
             device_class=BinarySensorDeviceClass.OPENING,
         ),
         entity_class=ZWaveNotificationBinarySensor,
@@ -1819,6 +1809,7 @@ DISCOVERY_SCHEMAS: list[ZWaveDiscoverySchema] = [
             # NotificationType 15: Water Valve - master valve operation
             key=NOTIFICATION_WATER_VALVE,
             name="Main valve",
+            translation_key="main_valve",
             device_class=BinarySensorDeviceClass.OPENING,
         ),
         entity_class=ZWaveNotificationBinarySensor,

@@ -7,7 +7,7 @@
 AEMET-OpenData==0.6.5
 
 # homeassistant.components.honeywell
-AIOSomecomfort==0.0.41
+AIOSomecomfort==0.0.43
 
 # homeassistant.components.adax
 Adax-local==0.3.0
@@ -315,7 +315,7 @@ aioharmony==1.0.10
 aiohasupervisor==0.12.0
 
 # homeassistant.components.home_connect
-aiohomeconnect==0.45.4
+aiohomeconnect==0.46.0
 
 # homeassistant.components.homekit_controller
 aiohomekit==4.0.1
@@ -427,7 +427,7 @@ aioproxmox==0.4.0
 aioptdevices==2026.11.1
 
 # homeassistant.components.acmeda
-aiopulse==0.4.7
+aiopulse==0.7.0
 
 # homeassistant.components.purpleair
 aiopurpleair==2025.08.1
@@ -490,7 +490,7 @@ aiosolaredge==1.1.0
 aiosteamist==1.0.1
 
 # homeassistant.components.cambridge_audio
-aiostreammagic==2.13.2
+aiostreammagic==2.14.0
 
 # homeassistant.components.switcher_kis
 aioswitcher==6.9.0
@@ -661,7 +661,7 @@ asyncpysupla==0.0.5
 asyncsleepiq==1.9.2
 
 # homeassistant.components.sftp_storage
-asyncssh==2.24.1
+asyncssh==2.26.0
 
 # homeassistant.components.aurora
 auroranoaa==0.0.5
@@ -683,7 +683,7 @@ autoskope_client==1.4.1
 av==19.0.2
 
 # homeassistant.components.avea
-avea==1.8.0
+avea==1.8.2
 
 # homeassistant.components.axis
 axis==76
@@ -944,7 +944,7 @@ dsmr-parser==1.12.0
 dwdwfsapi==1.3.1
 
 # homeassistant.components.dynalite
-dynalite-devices==0.1.56
+dynalite-devices==0.1.57
 
 # homeassistant.components.dynalite
 dynalite-panel==0.0.6
@@ -1122,7 +1122,7 @@ fnv-hash-fast==2.0.3
 foobot_async==1.0.1
 
 # homeassistant.components.forecast_solar
-forecast-solar==6.0.0
+forecast-solar==6.1.0
 
 # homeassistant.components.fortios
 fortiosapi==1.0.5
@@ -1349,10 +1349,10 @@ heatmiserV3==2.0.6
 hegel-ip-client==0.1.4
 
 # homeassistant.components.here_travel_time
-here-routing==1.2.0
+here-routing==1.2.1
 
 # homeassistant.components.here_travel_time
-here-transit==1.2.1
+here-transit==1.2.2
 
 # homeassistant.components.hikvisioncam
 hikvision==0.4
@@ -1693,7 +1693,7 @@ messagebird==1.2.1
 meteo-lt-pkg==0.7.3
 
 # homeassistant.components.meteoalarm
-meteoalarmapi==0.13.0
+meteoalarmapi==0.14.0
 
 # homeassistant.components.meteo_france
 meteofrance-api==1.5.0
@@ -2174,7 +2174,7 @@ pyasyncialarm==3.1.1
 pyatag==0.3.7.1
 
 # homeassistant.components.netatmo
-pyatmo==9.9.0
+pyatmo==9.9.4
 
 # homeassistant.components.apple_tv
 pyatv==0.18.0
@@ -2487,7 +2487,7 @@ pylitejet==0.6.3
 pylitterbot==2025.10.0
 
 # homeassistant.components.london_air
-pylondonair==0.1.1
+pylondonair==0.4.0
 
 # homeassistant.components.lutron_caseta
 pylutron-caseta==0.30.1
@@ -2633,7 +2633,7 @@ pyprobeplus==2.1.0
 pyprof2calltree==1.4.5
 
 # homeassistant.components.prosegur
-pyprosegur==0.0.14
+pyprosegur==0.0.15
 
 # homeassistant.components.prusalink
 pyprusalink==3.0.0
@@ -2789,7 +2789,7 @@ python-awair==0.2.5
 python-blockchain-api==0.0.2
 
 # homeassistant.components.bsblan
-python-bsblan==6.2.1
+python-bsblan==7.0.2
 
 # homeassistant.components.citybikes
 python-citybikes==0.3.3
@@ -2810,7 +2810,7 @@ python-ecobee-api==0.5.2
 python-family-hub-local==0.0.2
 
 # homeassistant.components.fully_kiosk
-python-fullykiosk==0.0.17
+python-fullykiosk==0.0.18
 
 # homeassistant.components.gc100
 python-gc100==1.0.3a0
@@ -2959,7 +2959,7 @@ pytradfri[async]==15.0.0
 # homeassistant.components.trafikverket_ferry
 # homeassistant.components.trafikverket_train
 # homeassistant.components.trafikverket_weatherstation
-pytrafikverket==2.0.0
+pytrafikverket==2.0.1
 
 # homeassistant.components.v2c
 pytrydan==1.0.5
@@ -3109,7 +3109,7 @@ roonapi==0.1.6
 rova==0.4.1
 
 # homeassistant.components.rpi_power
-rpi-bad-power==0.1.0
+rpi-bad-power-ng==0.5.0
 
 # homeassistant.components.ruuvitag_ble
 ruuvitag-ble==0.4.0
@@ -3194,7 +3194,7 @@ simplefin4py==0.0.18
 simplehound==0.3
 
 # homeassistant.components.simplepush
-simplepush[legacy]==3.8.0
+simplepush[legacy]==3.9.1
 
 # homeassistant.components.simplisafe
 simplisafe-python==2026.09.0
@@ -3357,9 +3357,6 @@ tesla-wall-connector==1.2.0
 # homeassistant.components.teslemetry
 teslemetry-stream==1.7.0
 
-# homeassistant.components.tessie
-tessie-api==0.1.3
-
 # homeassistant.components.theben_conexa
 theben-conexa-smgw==0.4.7
 
@@ -3448,7 +3445,7 @@ uasiren==0.0.1
 uhooapi==1.2.8
 
 # homeassistant.components.unifiprotect
-uiprotect==25.9.12
+uiprotect==26.0.0
 
 # homeassistant.components.landisgyr_heat_meter
 ultraheat-api==0.6.1

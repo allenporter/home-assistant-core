@@ -1216,6 +1216,14 @@
       "temperature": {
         "name": "[%key:component::sensor::entity_component::temperature::name%]"
       },
+      "temperature_alarm": {
+        "name": "Temperature alarm",
+        "state": {
+          "cancel": "No alarm",
+          "loweralarm": "Low temperature",
+          "upperalarm": "High temperature"
+        }
+      },
       "temperature_external": {
         "name": "Probe temperature"
       },

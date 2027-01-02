@@ -5,6 +5,7 @@ DOMAIN = "vesync"
 VS_DISCOVERY = "vesync_discovery_{}"
 
 UPDATE_INTERVAL = 60
+UPDATE_INTERVAL_COOKING = 30
 UPDATE_INTERVAL_ENERGY = 60 * 60 * 6
 UPDATE_INTERVAL_FIRMWARE = 60 * 60 * 24
 UPDATE_INTERVAL_DEVICES = 60 * 60
@@ -19,6 +20,9 @@ total would be 2880.
 
 Using 30 seconds interval gives 8640 for 3 devices which
 exceeds the quota of 7700.
+
+An air fryer that cooks or preheats is worth 30 seconds, as that only adds
+60 calls per device and hour of cooking.
 
 Energy history is weekly/monthly/yearly and can be updated a lot more infrequently,
 in this case every 6 hours.

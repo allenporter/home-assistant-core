@@ -293,6 +293,46 @@ async def test_set_temperature_range(
     mock_lyric.update_thermostat.assert_awaited_once_with(ANY, ANY, **expected)
 
 
+@pytest.mark.parametrize(
+    ("extra", "expected_mode"),
+    [
+        pytest.param({"heatCoolMode": "Heat"}, "Heat", id="heat"),
+        pytest.param({"heatCoolMode": "Cool"}, "Cool", id="cool"),
+        pytest.param({"heatCoolMode": "Off"}, "Heat", id="off"),
+        pytest.param({"heatCoolMode": None}, "Heat", id="none"),
+        pytest.param({}, "Heat", id="missing"),
+    ],
+)
+async def test_set_temperature_range_tcc_from_auto(
+    hass: HomeAssistant,
+    mock_lyric: MagicMock,
+    extra: dict[str, Any],
+    expected_mode: str,
+) -> None:
+    """Test setting a range on a TCC thermostat in Auto sends an allowed mode."""
+    mock_lyric.locations[0].devices_dict[TCC_MAC_ID].attributes["changeableValues"].pop(
+        "heatCoolMode", None
+    )
+    set_changeable_values(
+        mock_lyric, TCC_MAC_ID, mode="Auto", autoChangeoverActive=True, **extra
+    )
+
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        ClimateService.SET_TEMPERATURE,
+        {
+            TargetKey.ENTITY_ID: TCC_ENTITY_ID,
+            ClimateServiceArgument.TARGET_TEMP_LOW: 20,
+            ClimateServiceArgument.TARGET_TEMP_HIGH: 25,
+        },
+        blocking=True,
+    )
+
+    mock_lyric.update_thermostat.assert_awaited_once_with(
+        ANY, ANY, heat_setpoint=68, cool_setpoint=77, mode=expected_mode
+    )
+
+
 async def test_set_temperature_range_missing(
     hass: HomeAssistant, mock_lyric: MagicMock
 ) -> None:
@@ -476,7 +516,50 @@ async def test_set_temperature_range_with_hvac_mode_tcc(
     )
 
     assert mock_lyric.update_thermostat.await_args_list == [
-        call(ANY, ANY, auto_changeover_active=True),
+        call(ANY, ANY, mode=None, auto_changeover_active=True),
+        call(ANY, ANY, cool_setpoint=77, heat_setpoint=68, mode=None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected_mode"),
+    [
+        pytest.param({"heatCoolMode": "Heat"}, "Heat", id="heat"),
+        pytest.param({"heatCoolMode": "Cool"}, "Cool", id="cool"),
+        pytest.param({"heatCoolMode": "Off"}, "Heat", id="off"),
+        pytest.param({"heatCoolMode": None}, "Heat", id="none"),
+        pytest.param({}, "Heat", id="missing"),
+    ],
+)
+async def test_set_temperature_range_with_hvac_mode_tcc_from_auto(
+    hass: HomeAssistant,
+    mock_lyric: MagicMock,
+    extra: dict[str, Any],
+    expected_mode: str,
+) -> None:
+    """Test setting heat_cool with a range when a TCC thermostat reads Auto."""
+    mock_lyric.locations[0].devices_dict[TCC_MAC_ID].attributes["changeableValues"].pop(
+        "heatCoolMode", None
+    )
+    set_changeable_values(
+        mock_lyric, TCC_MAC_ID, mode="Auto", autoChangeoverActive=True, **extra
+    )
+    store_mode_changes(mock_lyric, TCC_MAC_ID)
+
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        ClimateService.SET_TEMPERATURE,
+        {
+            TargetKey.ENTITY_ID: TCC_ENTITY_ID,
+            ClimateServiceArgument.HVAC_MODE: HVACMode.HEAT_COOL,
+            ClimateServiceArgument.TARGET_TEMP_LOW: 20,
+            ClimateServiceArgument.TARGET_TEMP_HIGH: 25,
+        },
+        blocking=True,
+    )
+
+    assert mock_lyric.update_thermostat.await_args_list == [
+        call(ANY, ANY, mode=expected_mode, auto_changeover_active=True),
         call(ANY, ANY, cool_setpoint=77, heat_setpoint=68, mode=None),
     ]
 
@@ -624,7 +707,44 @@ async def test_set_hvac_mode_tcc_heat_cool(
     )
 
     mock_lyric.update_thermostat.assert_awaited_once_with(
-        ANY, ANY, auto_changeover_active=True
+        ANY, ANY, mode=None, auto_changeover_active=True
+    )
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected_mode"),
+    [
+        pytest.param({"heatCoolMode": "Heat"}, "Heat", id="heat"),
+        pytest.param({"heatCoolMode": "Cool"}, "Cool", id="cool"),
+        pytest.param({"heatCoolMode": "Off"}, "Heat", id="off"),
+        pytest.param({"heatCoolMode": None}, "Heat", id="none"),
+        pytest.param({}, "Heat", id="missing"),
+    ],
+)
+async def test_set_hvac_mode_tcc_heat_cool_from_auto(
+    hass: HomeAssistant,
+    mock_lyric: MagicMock,
+    extra: dict[str, Any],
+    expected_mode: str,
+) -> None:
+    """Test setting heat_cool on a TCC thermostat that already reads Auto."""
+    mock_lyric.locations[0].devices_dict[TCC_MAC_ID].attributes["changeableValues"].pop(
+        "heatCoolMode", None
+    )
+    set_changeable_values(mock_lyric, TCC_MAC_ID, mode="Auto", **extra)
+
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        ClimateService.SET_HVAC_MODE,
+        {
+            TargetKey.ENTITY_ID: TCC_ENTITY_ID,
+            ClimateServiceArgument.HVAC_MODE: HVACMode.HEAT_COOL,
+        },
+        blocking=True,
+    )
+
+    mock_lyric.update_thermostat.assert_awaited_once_with(
+        ANY, ANY, mode=expected_mode, auto_changeover_active=True
     )
 
 

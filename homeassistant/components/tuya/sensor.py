@@ -1821,6 +1821,10 @@ SENSORS: dict[str, tuple[TuyaSensorEntityDescription, ...]] = {
     ),
     DeviceCategory.WSDCG: (
         TuyaSensorEntityDescription(
+            key=DPCode.TEMP_ALARM,
+            translation_key="temperature_alarm",
+        ),
+        TuyaSensorEntityDescription(
             key=DPCode.VA_TEMPERATURE,
             translation_key="temperature",
             device_class=SensorDeviceClass.TEMPERATURE,

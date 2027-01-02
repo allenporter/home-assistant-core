@@ -40,6 +40,8 @@ from .const import (
 )
 from .coordinator import UbusConfigEntry, async_get_ubus_data
 
+PARALLEL_UPDATES = 0
+
 PLATFORM_SCHEMA = DEVICE_TRACKER_PLATFORM_SCHEMA.extend(
     {
         probatio.Required(CONF_HOST): cv.string,

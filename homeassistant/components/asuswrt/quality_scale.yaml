@@ -8,26 +8,18 @@ rules:
   common-modules:
     status: todo
     comment: This integration creates its coordinators in router.py and has no base entity in entity.py.
-  config-flow-test-coverage: todo
-  config-flow:
-    status: todo
-    comment: This integration is missing data descriptions for most config flow and options flow fields.
-  dependency-transparency:
-    status: todo
-    comment: The aioasuswrt 1.5.4 release has no matching tag in its repository.
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency: done
   docs-actions:
     status: exempt
     comment: This integration does not register any custom service actions.
   docs-conditions:
     status: exempt
     comment: This integration does not provide any conditions.
-  docs-high-level-description:
-    status: todo
-    comment: The documentation does not describe ASUS routers or the ASUSWRT firmware and has no link to ASUS.
-  docs-installation-instructions:
-    status: todo
-    comment: The documentation has no prerequisites section explaining how to prepare the router for each protocol.
-  docs-removal-instructions: todo
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
   docs-triggers:
     status: exempt
     comment: This integration does not provide any triggers.
@@ -55,7 +47,7 @@ rules:
   log-when-unavailable:
     status: todo
     comment: This integration logs at error level and once per coordinator instead of once at info level.
-  parallel-updates: todo
+  parallel-updates: done
   reauthentication-flow: todo
   test-coverage: done
 
