@@ -100,6 +100,16 @@ HVAC_ACTIONS = {
 }
 
 
+def _tcc_auto_mode(device: LyricDevice) -> str:
+    """Return an allowed mode for a TCC device that currently reads Auto."""
+    if (heat_cool_mode := device.changeable_values.heat_cool_mode) in (
+        LYRIC_HVAC_MODE_HEAT,
+        LYRIC_HVAC_MODE_COOL,
+    ):
+        return heat_cool_mode
+    return LYRIC_HVAC_MODE_HEAT
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: LyricConfigEntry,
@@ -360,10 +370,10 @@ class LyricClimate(LyricDeviceEntity, ClimateEntity):
                     " arguments"
                 )
 
-            # A TCC device that reads Auto needs the heatCoolMode value,
+            # A TCC device that reads Auto needs an allowed mode (Heat or Cool),
             # the others can skip the mode altogether
             if device_in_auto and self._attr_thermostat_type is LyricThermostatType.TCC:
-                mode = device.changeable_values.heat_cool_mode
+                mode = _tcc_auto_mode(device)
             else:
                 mode = None
 
@@ -438,9 +448,18 @@ class LyricClimate(LyricDeviceEntity, ClimateEntity):
                     auto_changeover_active=True,
                 )
             else:
-                _LOGGER.debug("HVAC mode passed to lyric: %s", self.hvac_mode)
+                device = self.device
+                mode = (
+                    _tcc_auto_mode(device)
+                    if device.changeable_values.mode == LYRIC_HVAC_MODE_HEAT_COOL
+                    else None
+                )
+                _LOGGER.debug("HVAC mode passed to lyric: %s", mode or self.hvac_mode)
                 await self._update_thermostat(
-                    self.location, self.device, auto_changeover_active=True
+                    self.location,
+                    device,
+                    mode=mode,
+                    auto_changeover_active=True,
                 )
         else:
             _LOGGER.debug("HVAC mode passed to lyric: %s", LYRIC_HVAC_MODES[hvac_mode])
