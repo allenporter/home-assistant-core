@@ -242,20 +242,14 @@ async def test_converation_trace_homeassistant_error(
         ),
     ],
 )
-def test_token_stats(
+async def test_chat_log_trace_token_stats(
+    hass: HomeAssistant,
     stats: conversation.TokenStats,
     expected_uncached_input_tokens: int,
     expected_response_output_tokens: int,
     expected_dict: dict[str, int],
 ) -> None:
-    """Test TokenStats derived properties and trace dictionary serialization."""
-    assert stats.uncached_input_tokens == expected_uncached_input_tokens
-    assert stats.response_output_tokens == expected_response_output_tokens
-    assert stats.as_dict() == expected_dict
-
-
-async def test_chat_log_trace_token_stats(hass: HomeAssistant) -> None:
-    """Test tracing incremental TokenStats through ChatLog."""
+    """Test tracing TokenStats through ChatLog."""
     trace.async_clear_traces()
     with (
         trace.async_conversation_trace() as conversation_trace,
@@ -264,46 +258,14 @@ async def test_chat_log_trace_token_stats(hass: HomeAssistant) -> None:
         ) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
-        chat_log.async_trace(
-            {
-                "stats": conversation.TokenStats(
-                    input_tokens=1000,
-                    cached_input_tokens=600,
-                    output_tokens=120,
-                    thought_tokens=80,
-                ).as_dict()
-            }
-        )
-        chat_log.async_trace(
-            {
-                "stats": conversation.TokenStats(
-                    input_tokens=1200,
-                    cached_input_tokens=900,
-                    cache_creation_input_tokens=100,
-                    output_tokens=40,
-                    thought_tokens=10,
-                ).as_dict()
-            }
-        )
+        chat_log.async_trace({"stats": stats.as_dict()})
 
+    assert stats.uncached_input_tokens == expected_uncached_input_tokens
+    assert stats.response_output_tokens == expected_response_output_tokens
     stats_events = [
         event["data"]["stats"]
         for event in conversation_trace.as_dict()["events"]
         if event["event_type"] == trace.ConversationTraceEventType.AGENT_DETAIL
         and "stats" in event["data"]
     ]
-    assert stats_events == [
-        {
-            "input_tokens": 1000,
-            "cached_input_tokens": 600,
-            "output_tokens": 120,
-            "thought_tokens": 80,
-        },
-        {
-            "input_tokens": 1200,
-            "cached_input_tokens": 900,
-            "cache_creation_input_tokens": 100,
-            "output_tokens": 40,
-            "thought_tokens": 10,
-        },
-    ]
+    assert stats_events == [expected_dict]
