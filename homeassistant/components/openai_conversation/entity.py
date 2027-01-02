@@ -38,7 +38,6 @@ from openai.types.responses import (
     ResponseReasoningSummaryTextDeltaEvent,
     ResponseStreamEvent,
     ResponseTextDeltaEvent,
-    ResponseUsage,
     ToolChoiceTypesParam,
     ToolParam,
     WebSearchToolParam,
@@ -280,17 +279,6 @@ def _convert_content_to_param(
     return messages
 
 
-def _token_stats_from_usage(usage: ResponseUsage) -> conversation.TokenStats:
-    """Convert OpenAI response usage to normalized conversation TokenStats."""
-    return conversation.TokenStats(
-        input_tokens=usage.input_tokens,
-        cached_input_tokens=usage.input_tokens_details.cached_tokens,
-        cache_creation_input_tokens=usage.input_tokens_details.cache_write_tokens,
-        output_tokens=usage.output_tokens,
-        thought_tokens=usage.output_tokens_details.reasoning_tokens,
-    )
-
-
 async def _transform_stream(  # noqa: C901 - This is complex, but better to have it in one place
     chat_log: conversation.ChatLog,
     stream: AsyncStream[ResponseStreamEvent],
@@ -462,12 +450,28 @@ async def _transform_stream(  # noqa: C901 - This is complex, but better to have
                 yield {"content": ""}
             if event.response.usage is not None:
                 chat_log.async_trace(
-                    {"stats": _token_stats_from_usage(event.response.usage).as_dict()}
+                    {
+                        "stats": {
+                            "input_tokens": event.response.usage.input_tokens,
+                            "cached_input_tokens": (
+                                event.response.usage.input_tokens_details.cached_tokens
+                            ),
+                            "output_tokens": event.response.usage.output_tokens,
+                        }
+                    }
                 )
         elif isinstance(event, ResponseIncompleteEvent):
             if event.response.usage is not None:
                 chat_log.async_trace(
-                    {"stats": _token_stats_from_usage(event.response.usage).as_dict()}
+                    {
+                        "stats": {
+                            "input_tokens": event.response.usage.input_tokens,
+                            "cached_input_tokens": (
+                                event.response.usage.input_tokens_details.cached_tokens
+                            ),
+                            "output_tokens": event.response.usage.output_tokens,
+                        }
+                    }
                 )
 
             if (
@@ -487,7 +491,15 @@ async def _transform_stream(  # noqa: C901 - This is complex, but better to have
         elif isinstance(event, ResponseFailedEvent):
             if event.response.usage is not None:
                 chat_log.async_trace(
-                    {"stats": _token_stats_from_usage(event.response.usage).as_dict()}
+                    {
+                        "stats": {
+                            "input_tokens": event.response.usage.input_tokens,
+                            "cached_input_tokens": (
+                                event.response.usage.input_tokens_details.cached_tokens
+                            ),
+                            "output_tokens": event.response.usage.output_tokens,
+                        }
+                    }
                 )
             reason = "unknown reason"
             if event.response.error is not None:

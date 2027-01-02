@@ -257,93 +257,40 @@ async def test_failed_response(
 
 
 @pytest.mark.parametrize(
-    ("end", "usage", "expected_response_type", "expected_stats"),
+    "end",
     [
+        pytest.param((), id="completed"),
+        pytest.param((IncompleteDetails(reason="max_output_tokens"),), id="incomplete"),
         pytest.param(
-            (),
-            ResponseUsage(
-                input_tokens=2000,
-                input_tokens_details=InputTokensDetails(
-                    cache_write_tokens=100, cached_tokens=1536
-                ),
-                output_tokens=120,
-                output_tokens_details=OutputTokensDetails(reasoning_tokens=80),
-                total_tokens=2120,
-            ),
-            intent.IntentResponseType.ACTION_DONE,
-            {
-                "input_tokens": 2000,
-                "cached_input_tokens": 1536,
-                "cache_creation_input_tokens": 100,
-                "output_tokens": 120,
-                "thought_tokens": 80,
-            },
-            id="completed",
-        ),
-        pytest.param(
-            (IncompleteDetails(reason="max_output_tokens"),),
-            ResponseUsage(
-                input_tokens=500,
-                input_tokens_details=InputTokensDetails(
-                    cache_write_tokens=0, cached_tokens=0
-                ),
-                output_tokens=50,
-                output_tokens_details=OutputTokensDetails(reasoning_tokens=50),
-                total_tokens=550,
-            ),
-            intent.IntentResponseType.ERROR,
-            {
-                "input_tokens": 500,
-                "cached_input_tokens": 0,
-                "cache_creation_input_tokens": 0,
-                "output_tokens": 50,
-                "thought_tokens": 50,
-            },
-            id="incomplete",
-        ),
-        pytest.param(
-            (ResponseError(code="server_error", message="Server error"),),
-            ResponseUsage(
-                input_tokens=200,
-                input_tokens_details=InputTokensDetails(
-                    cache_write_tokens=0, cached_tokens=50
-                ),
-                output_tokens=10,
-                output_tokens_details=OutputTokensDetails(reasoning_tokens=0),
-                total_tokens=210,
-            ),
-            intent.IntentResponseType.ERROR,
-            {
-                "input_tokens": 200,
-                "cached_input_tokens": 50,
-                "cache_creation_input_tokens": 0,
-                "output_tokens": 10,
-                "thought_tokens": 0,
-            },
-            id="failed",
+            (ResponseError(code="server_error", message="Server error"),), id="failed"
         ),
     ],
 )
-@pytest.mark.usefixtures("mock_init_component")
 async def test_token_usage_trace(
     hass: HomeAssistant,
+    mock_init_component: None,
     mock_create_stream: AsyncMock,
     end: tuple[IncompleteDetails | ResponseError, ...],
-    usage: ResponseUsage,
-    expected_response_type: intent.IntentResponseType,
-    expected_stats: dict[str, int],
 ) -> None:
-    """Test the conversation trace has normalized token usage."""
+    """Test the conversation trace has the token usage."""
     trace.async_clear_traces()
     mock_create_stream.return_value = [
         (
             *create_message_item(id="msg_A", text="Hello", output_index=0),
-            usage,
+            ResponseUsage(
+                input_tokens=2000,
+                input_tokens_details=InputTokensDetails(
+                    cache_write_tokens=0, cached_tokens=1536
+                ),
+                output_tokens=30,
+                output_tokens_details=OutputTokensDetails(reasoning_tokens=0),
+                total_tokens=2030,
+            ),
             *end,
         )
     ]
 
-    result = await conversation.async_converse(
+    await conversation.async_converse(
         hass,
         "hello",
         None,
@@ -351,12 +298,11 @@ async def test_token_usage_trace(
         agent_id="conversation.openai_conversation",
     )
 
-    assert result.response.response_type is expected_response_type
     assert [
         event["data"]["stats"]
         for event in trace.async_get_traces()[0].as_dict()["events"]
         if "stats" in (event["data"] or {})
-    ] == [expected_stats]
+    ] == [{"input_tokens": 2000, "cached_input_tokens": 1536, "output_tokens": 30}]
 
 
 async def test_conversation_agent(
