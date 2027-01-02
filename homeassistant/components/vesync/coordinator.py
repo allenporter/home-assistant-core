@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, override
 from pyvesync import VeSync
 from pyvesync.base_devices import VeSyncBaseDevice
 from pyvesync.base_devices.fryer_base import VeSyncFryer
-from pyvesync.const import AirFryerPresetRecipe
+from pyvesync.const import AirFryerPresetRecipe, ConnectionStatus
 from pyvesync.utils.errors import VeSyncError, VeSyncLoginError
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -23,6 +23,7 @@ from .common import device_id
 from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
+    UPDATE_INTERVAL_COOKING,
     UPDATE_INTERVAL_ENERGY,
     UPDATE_INTERVAL_FIRMWARE,
     VS_DISCOVERY,
@@ -169,6 +170,16 @@ class VeSyncDataCoordinator(DataUpdateCoordinator[None]):
         """Test if the firmware check interval has been exceeded."""
         return time.time() - self.firmware_update_time >= UPDATE_INTERVAL_FIRMWARE
 
+    def is_cooking(self) -> bool:
+        """Return if an air fryer is cooking or preheating."""
+        return any(
+            state.is_running
+            for fryer in self.manager.devices.air_fryers
+            # An offline fryer keeps its last cooking status
+            if fryer.state.connection_status == ConnectionStatus.ONLINE
+            for state in (fryer.state_chamber_1, fryer.state_chamber_2)
+        )
+
     def fryer_recipe(self, device: VeSyncFryer, chamber: int) -> AirFryerPresetRecipe:
         """Return the recipe selected for a fryer basket."""
         key = (device.cid, chamber)
@@ -203,6 +214,11 @@ class VeSyncDataCoordinator(DataUpdateCoordinator[None]):
         try:
             async with self.update_lock:
                 await self.manager.update_all_devices()
+                self.update_interval = timedelta(
+                    seconds=UPDATE_INTERVAL_COOKING
+                    if self.is_cooking()
+                    else UPDATE_INTERVAL
+                )
 
                 if self.should_update_energy():
                     self.update_time = time.time()

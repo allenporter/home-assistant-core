@@ -2,17 +2,23 @@
 
 from datetime import timedelta
 import time
+from typing import Any
 from unittest.mock import AsyncMock, Mock
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import (
+    async_fire_time_changed,
+    load_json_object_fixture,
+)
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 from pyvesync import VeSync
 from pyvesync.utils.errors import VeSyncError, VeSyncLoginError
 
 from homeassistant.components.vesync.const import (
+    DOMAIN,
     UPDATE_INTERVAL,
+    UPDATE_INTERVAL_COOKING,
     UPDATE_INTERVAL_DEVICES,
     UPDATE_INTERVAL_ENERGY,
     UPDATE_INTERVAL_FIRMWARE,
@@ -71,6 +77,90 @@ async def test_firmware_checked_once_per_interval(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert manager.check_firmware.call_count == 2
+
+
+def _dual_fryer_response(status_1: str, status_2: str) -> dict[str, Any]:
+    """Return the cloud's answer for a dual basket fryer with these statuses."""
+    response = load_json_object_fixture("air-fryer-CAF-TF101S-detail.json", DOMAIN)
+    baskets = response["result"]["result"]["statusList"]
+    baskets[0]["cookStatus"] = status_1
+    baskets[1]["cookStatus"] = status_2
+    return response
+
+
+@pytest.mark.parametrize(
+    "running",
+    [
+        pytest.param(_dual_fryer_response("cooking", "standby"), id="basket_1_cooks"),
+        pytest.param(_dual_fryer_response("standby", "cooking"), id="basket_2_cooks"),
+    ],
+)
+@pytest.mark.parametrize(
+    "stopped",
+    [
+        pytest.param(_dual_fryer_response("cookEnd", "standby"), id="finished"),
+        pytest.param(_dual_fryer_response("cookStop", "standby"), id="paused"),
+        pytest.param({"code": -11300027, "msg": "device offline"}, id="offline"),
+    ],
+)
+async def test_polls_faster_while_cooking(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    running: dict[str, Any],
+    stopped: dict[str, Any],
+) -> None:
+    """Test the cloud is polled more often only while an air fryer cooks."""
+    mock_devices_response(aioclient_mock, "Dual Air Fryer")
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    async def polls_after(seconds: int, response: dict[str, Any]) -> int:
+        aioclient_mock.clear_requests()
+        aioclient_mock.post(
+            "https://smartapi.vesync.com/cloud/v2/deviceManaged/bypassV2",
+            json=response,
+        )
+        freezer.tick(timedelta(seconds=seconds))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return aioclient_mock.call_count
+
+    idle = _dual_fryer_response("standby", "standby")
+    assert await polls_after(UPDATE_INTERVAL + 1, idle) == 1
+    assert await polls_after(UPDATE_INTERVAL_COOKING + 1, running) == 0
+
+    # The regular poll sees the cook, the next one comes sooner
+    assert await polls_after(UPDATE_INTERVAL_COOKING, running) == 1
+    assert await polls_after(UPDATE_INTERVAL_COOKING + 1, stopped) == 1
+
+    # Back to the regular interval
+    assert await polls_after(UPDATE_INTERVAL_COOKING + 1, stopped) == 0
+    assert await polls_after(UPDATE_INTERVAL_COOKING, stopped) == 1
+
+
+async def test_polls_faster_while_preheating(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test a preheating air fryer is polled more often, too."""
+    mock_devices_response(
+        aioclient_mock,
+        "CS158-AF Air Fryer Cooking",
+        details_override={"cookStatus": "heating", "preheatLastTime": 3},
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    for seconds in (UPDATE_INTERVAL + 1, UPDATE_INTERVAL_COOKING + 1):
+        polls = aioclient_mock.call_count
+        freezer.tick(timedelta(seconds=seconds))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert aioclient_mock.call_count == polls + 1
 
 
 async def test_update_failed_on_vesync_error(
