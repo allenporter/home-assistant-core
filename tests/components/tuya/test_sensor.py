@@ -547,3 +547,34 @@ async def test_thermostat_enum_is_not_a_measurement(
     assert hass.states.get("sensor.fu_zhi_thermostat_external_temperature") is None
     assert hass.states.get("sensor.fu_zhi_thermostat_humidity") is None
     assert "Error adding entity sensor.fu_zhi_thermostat" not in caplog.text
+
+
+@pytest.mark.parametrize("mock_device_code", ["wsdcg_8hr6xqfsbpxnf8yi"])
+@pytest.mark.usefixtures("no_quirk")
+async def test_temperature_alarm_state_update(
+    hass: HomeAssistant,
+    mock_manager: Manager,
+    mock_config_entry: MockConfigEntry,
+    mock_device: CustomerDevice,
+    notification_helper: TuyaNotificationHelper,
+) -> None:
+    """Test VH03W temperature alarm state transitions."""
+    await initialize_entry(hass, mock_manager, mock_config_entry, mock_device)
+
+    entity_id = "sensor.vh03w_temperature_alarm"
+    assert hass.states.is_state(entity_id, "cancel")
+
+    await notification_helper.async_send_device_update(
+        mock_device, {"temp_alarm": "upperalarm"}
+    )
+    assert hass.states.is_state(entity_id, "upperalarm")
+
+    await notification_helper.async_send_device_update(
+        mock_device, {"temp_alarm": "loweralarm"}
+    )
+    assert hass.states.is_state(entity_id, "loweralarm")
+
+    await notification_helper.async_send_device_update(
+        mock_device, {"temp_alarm": "cancel"}
+    )
+    assert hass.states.is_state(entity_id, "cancel")
