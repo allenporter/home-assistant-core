@@ -10,7 +10,11 @@ from homeassistant.components.conversation import DOMAIN, trace
 from homeassistant.const import STATE_OFF, EntityStateAttribute
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import area_registry as ar, entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    chat_session,
+    entity_registry as er,
+)
 from homeassistant.setup import async_setup_component
 
 
@@ -248,3 +252,58 @@ def test_token_stats(
     assert stats.uncached_input_tokens == expected_uncached_input_tokens
     assert stats.response_output_tokens == expected_response_output_tokens
     assert stats.as_dict() == expected_dict
+
+
+async def test_chat_log_trace_token_stats(hass: HomeAssistant) -> None:
+    """Test tracing incremental TokenStats through ChatLog."""
+    trace.async_clear_traces()
+    with (
+        trace.async_conversation_trace() as conversation_trace,
+        chat_session.async_get_chat_session(
+            hass, "token-stats-session", context=None
+        ) as session,
+        conversation.async_get_chat_log(hass, session) as chat_log,
+    ):
+        chat_log.async_trace(
+            {
+                "stats": conversation.TokenStats(
+                    input_tokens=1000,
+                    cached_input_tokens=600,
+                    output_tokens=120,
+                    thought_tokens=80,
+                ).as_dict()
+            }
+        )
+        chat_log.async_trace(
+            {
+                "stats": conversation.TokenStats(
+                    input_tokens=1200,
+                    cached_input_tokens=900,
+                    cache_creation_input_tokens=100,
+                    output_tokens=40,
+                    thought_tokens=10,
+                ).as_dict()
+            }
+        )
+
+    stats_events = [
+        event["data"]["stats"]
+        for event in conversation_trace.as_dict()["events"]
+        if event["event_type"] == trace.ConversationTraceEventType.AGENT_DETAIL
+        and "stats" in event["data"]
+    ]
+    assert stats_events == [
+        {
+            "input_tokens": 1000,
+            "cached_input_tokens": 600,
+            "output_tokens": 120,
+            "thought_tokens": 80,
+        },
+        {
+            "input_tokens": 1200,
+            "cached_input_tokens": 900,
+            "cache_creation_input_tokens": 100,
+            "output_tokens": 40,
+            "thought_tokens": 10,
+        },
+    ]
