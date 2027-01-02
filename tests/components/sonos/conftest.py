@@ -433,17 +433,20 @@ def discover_fixture(soco):
         ],
         match_dict: dict[str, str] | None = None,
     ) -> MagicMock:
-        callback(
-            SsdpServiceInfo(
-                ssdp_location=f"http://{soco.ip_address}/",
-                ssdp_st="urn:schemas-upnp-org:device:ZonePlayer:1",
-                ssdp_usn=f"uuid:{soco.uid}_MR::urn:schemas-upnp-org:service:GroupRenderingControl:1",
-                upnp={
-                    ATTR_UPNP_UDN: f"uuid:{soco.uid}",
-                },
-            ),
-            ssdp.SsdpChange.ALIVE,
-        )
+        # A search response has no "nt" header. A second discovery can replace
+        # the callback of the speaker on the shared mock subscription.
+        if not match_dict or "st" in match_dict:
+            callback(
+                SsdpServiceInfo(
+                    ssdp_location=f"http://{soco.ip_address}/",
+                    ssdp_st="urn:schemas-upnp-org:device:ZonePlayer:1",
+                    ssdp_usn=f"uuid:{soco.uid}_MR::urn:schemas-upnp-org:service:GroupRenderingControl:1",
+                    upnp={
+                        ATTR_UPNP_UDN: f"uuid:{soco.uid}",
+                    },
+                ),
+                ssdp.SsdpChange.ALIVE,
+            )
         return MagicMock()
 
     with patch(

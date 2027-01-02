@@ -442,7 +442,7 @@ async def test_discovery_reenable_device_on_new_discovery(
     device_registry.async_update_device(device.id, disabled_by=None)
 
     # Re-run discovery using the fixture's own mocked callback path.
-    discover.side_effect(*discover.call_args.args, **discover.call_args.kwargs)
+    discover.side_effect(*discover.call_args_list[0].args)
     await hass.async_block_till_done(wait_background_tasks=True)
 
     await fire_zgs_event()
