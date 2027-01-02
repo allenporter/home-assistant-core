@@ -11,7 +11,12 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlowResult
 from homeassistant.helpers import config_entry_oauth2_flow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import AccessTokenLyricClient, LyricLocalOAuth2Implementation, get_account_id
+from .api import (
+    AccessTokenLyricClient,
+    LyricLocalOAuth2Implementation,
+    get_account_id,
+    get_account_title,
+)
 from .const import DOMAIN
 
 
@@ -73,7 +78,7 @@ class OAuth2FlowHandler(
             if account_id is None and entries:
                 return self.async_abort(reason="unknown_account")
             self._abort_if_unique_id_configured()
-            return self.async_create_entry(title="Lyric", data=data)
+            return self.async_create_entry(title=get_account_title(lyric), data=data)
 
         reauth_entry = self._get_reauth_entry()
         if account_id is None:

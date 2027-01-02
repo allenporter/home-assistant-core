@@ -205,7 +205,7 @@ async def test_full_flow(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Lyric"
+    assert result["title"] == f"user{ACCOUNT_ID}@example.com"
     assert result["result"].unique_id == str(ACCOUNT_ID)
     assert result["data"]["auth_implementation"] == "cred"
 
@@ -251,7 +251,7 @@ async def test_discovery(
         {"json": ACCOUNT_LOCATIONS},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Lyric"
+    assert result["title"] == f"user{ACCOUNT_ID}@example.com"
     assert result["result"].unique_id == str(ACCOUNT_ID)
     assert result["data"]["auth_implementation"] == "cred"
     assert result["data"]["token"]["access_token"] == "mock-access-token"
@@ -352,6 +352,7 @@ async def test_two_accounts(
         "first-token",
     )
     first_entry = result["result"]
+    assert first_entry.title == f"user{ACCOUNT_ID}@example.com"
     first_data = dict(first_entry.data)
 
     result = await async_add_account(
@@ -363,6 +364,7 @@ async def test_two_accounts(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     second_entry = result["result"]
+    assert second_entry.title == f"user{OTHER_ACCOUNT_ID}@example.com"
     assert second_entry.unique_id == str(OTHER_ACCOUNT_ID)
     assert second_entry.data["token"]["access_token"] == "second-token"
     # The locations are asked for with the token of the account being added
@@ -373,6 +375,71 @@ async def test_two_accounts(
     assert first_entry.data["token"]["access_token"] == "first-token"
     # Once for each entry, so the first one was not reloaded
     assert len(mock_setup_entry.mock_calls) == 2
+
+
+@pytest.mark.usefixtures("current_request_with_host", "mock_impl", "mock_setup_entry")
+@pytest.mark.parametrize(
+    ("locations", "expected_title", "expected_unique_id"),
+    [
+        pytest.param(
+            [
+                location_json(
+                    1,
+                    [],
+                    [
+                        {
+                            "userID": ACCOUNT_ID,
+                            "username": "  alice@example.com  ",
+                            "isCurrentUser": True,
+                        }
+                    ],
+                )
+            ],
+            "alice@example.com",
+            str(ACCOUNT_ID),
+            id="trimmed_username",
+        ),
+        pytest.param(
+            NO_CURRENT_USER_LOCATIONS,
+            "Lyric",
+            DOMAIN,
+            id="no_current_user",
+        ),
+        pytest.param(
+            [location_json(1, [], [{"userID": ACCOUNT_ID, "isCurrentUser": True}])],
+            "Lyric",
+            str(ACCOUNT_ID),
+            id="missing_username",
+        ),
+        pytest.param(
+            [
+                location_json(
+                    1,
+                    [],
+                    [{"userID": ACCOUNT_ID, "username": "   ", "isCurrentUser": True}],
+                )
+            ],
+            "Lyric",
+            str(ACCOUNT_ID),
+            id="blank_username",
+        ),
+    ],
+)
+async def test_entry_title(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    aioclient_mock: AiohttpClientMocker,
+    locations: list[dict[str, Any]],
+    expected_title: str,
+    expected_unique_id: str,
+) -> None:
+    """Test entry title uses the signed-in username and falls back to Lyric."""
+    result = await async_add_account(
+        hass, hass_client_no_auth, aioclient_mock, {"json": locations}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == expected_title
+    assert result["result"].unique_id == expected_unique_id
 
 
 @pytest.mark.usefixtures("current_request_with_host", "mock_impl")

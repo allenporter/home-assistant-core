@@ -67,6 +67,20 @@ def get_account_id(lyric: Lyric) -> str | None:
     return None
 
 
+def get_account_title(lyric: Lyric) -> str:
+    """Return a title for the signed-in user, falling back to Lyric."""
+    for location in lyric.locations:
+        for user in location.users:
+            # User.is_current_user is True when Honeywell leaves the flag out
+            if (
+                user.attributes.get("isCurrentUser")
+                and isinstance(user.username, str)
+                and (username := user.username.strip())
+            ):
+                return username
+    return "Lyric"
+
+
 class LyricLocalOAuth2Implementation(
     AuthImplementation,
 ):
