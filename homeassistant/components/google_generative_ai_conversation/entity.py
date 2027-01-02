@@ -3,6 +3,7 @@
 import asyncio
 import base64
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, replace
 import datetime as dt
 import mimetypes
@@ -934,22 +935,25 @@ class GoogleGenerativeAILLMBaseEntity(Entity):
                 error = ERROR_GETTING_RESPONSE
                 raise HomeAssistantError(error) from err
 
-            chat_request = list(
-                _create_google_tool_response_parts(
-                    [
-                        content
-                        async for content in chat_log.async_add_delta_content_stream(
-                            self.entity_id,
-                            _transform_stream(
-                                chat_log,
-                                chat_response_generator,
-                                self._async_report_usage,
-                            ),
-                        )
-                        if isinstance(content, conversation.ToolResultContent)
-                    ]
+            async with aclosing(
+                _transform_stream(
+                    chat_log,
+                    chat_response_generator,
+                    self._async_report_usage,
                 )
-            )
+            ) as delta_stream:
+                chat_request = list(
+                    _create_google_tool_response_parts(
+                        [
+                            content
+                            async for content in chat_log.async_add_delta_content_stream(
+                                self.entity_id,
+                                delta_stream,
+                            )
+                            if isinstance(content, conversation.ToolResultContent)
+                        ]
+                    )
+                )
 
             if not chat_log.unresponded_tool_results:
                 break

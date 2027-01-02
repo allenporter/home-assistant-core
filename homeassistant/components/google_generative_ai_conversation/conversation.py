@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack, aclosing, suppress
 from typing import TYPE_CHECKING, Literal, override
 
 from google.genai.errors import APIError
@@ -340,13 +340,14 @@ class _LiveTurn:
                 )
 
             for _iteration in range(MAX_TOOL_ITERATIONS):
-                tool_results = [
-                    content
-                    async for content in self._chat_log.async_add_delta_content_stream(
-                        self._agent_id, self._async_receive_step(session)
-                    )
-                    if isinstance(content, conversation.ToolResultContent)
-                ]
+                async with aclosing(self._async_receive_step(session)) as delta_stream:
+                    tool_results = [
+                        content
+                        async for content in self._chat_log.async_add_delta_content_stream(
+                            self._agent_id, delta_stream
+                        )
+                        if isinstance(content, conversation.ToolResultContent)
+                    ]
                 if not tool_results:
                     break
                 await session.send_tool_response(

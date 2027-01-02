@@ -1338,9 +1338,7 @@ async def test_token_stats_reported(
     assert _get_trace_stats() == [expected_stats]
 
 
-@pytest.mark.usefixtures(
-    "mock_init_component", "mock_config_entry_with_assist", "mock_ulid_tools"
-)
+@pytest.mark.usefixtures("mock_config_entry_with_assist", "mock_init_component")
 async def test_token_stats_reported_tool_call(
     hass: HomeAssistant,
     mock_chat_log: MockChatLog,  # noqa: F811
@@ -1440,10 +1438,76 @@ async def test_token_stats_reported_tool_call(
     ]
 
 
+@pytest.mark.usefixtures("mock_init_component")
+async def test_token_stats_reported_on_chat_log_error(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_chat_log: MockChatLog,  # noqa: F811
+    mock_send_message_stream: AsyncMock,
+) -> None:
+    """Test finalized token stats are traced when ChatLog raises mid-stream."""
+    subentry = mock_config_entry.subentries["ulid-conversation"]
+    with patch("google.genai.models.AsyncModels.get"):
+        hass.config_entries.async_update_subentry(
+            mock_config_entry,
+            subentry,
+            data={k: v for k, v in subentry.data.items() if k != CONF_LLM_HASS_API},
+        )
+        await hass.async_block_till_done()
+
+    trace.async_clear_traces()
+    mock_send_message_stream.return_value = [
+        [
+            GenerateContentResponse(
+                candidates=[
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "function_call": {
+                                        "name": "test_tool",
+                                        "args": {"param1": "test_value"},
+                                    }
+                                }
+                            ],
+                            "role": "model",
+                        },
+                        "finish_reason": "STOP",
+                    }
+                ],
+                usage_metadata={
+                    "prompt_token_count": 200,
+                    "cached_content_token_count": 50,
+                    "candidates_token_count": 10,
+                    "thoughts_token_count": 15,
+                },
+            ),
+        ],
+    ]
+
+    with pytest.raises(ValueError, match="No LLM API configured"):
+        await conversation.async_converse(
+            hass,
+            "Call a tool",
+            mock_chat_log.conversation_id,
+            Context(),
+            agent_id="conversation.google_ai_conversation",
+        )
+
+    assert _get_trace_stats() == [
+        {
+            "input_tokens": 200,
+            "cached_input_tokens": 50,
+            "output_tokens": 25,
+            "thought_tokens": 15,
+        }
+    ]
+
+
 def _get_trace_stats() -> list[dict[str, int]]:
     """Return all traced agent_detail stats events from the latest trace."""
     traces = trace.async_get_traces()
-    trace_obj = next(iter(traces))
+    trace_obj = traces[-1]
     events = trace_obj.as_dict().get("events", [])
     return [
         e["data"]["stats"]

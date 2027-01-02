@@ -688,3 +688,70 @@ async def test_token_stats_reported(
             "thought_tokens": 30,
         }
     ]
+
+
+@pytest.mark.usefixtures(
+    "mock_init_live_component", "mock_chat_log", "mock_live_connect"
+)
+async def test_token_stats_reported_on_chat_log_error(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_live_session: MockLiveSession,
+) -> None:
+    """Test finalized Live token stats are traced when ChatLog raises mid-stream."""
+    subentry = mock_config_entry.subentries["ulid-live"]
+    with patch("google.genai.models.AsyncModels.get"):
+        hass.config_entries.async_update_subentry(
+            mock_config_entry,
+            subentry,
+            data={k: v for k, v in subentry.data.items() if k != CONF_LLM_HASS_API},
+        )
+        await hass.async_block_till_done()
+
+    trace.async_clear_traces()
+    mock_live_session.steps = [
+        [
+            LiveServerMessage(
+                usage_metadata=UsageMetadata(
+                    prompt_token_count=100,
+                    cached_content_token_count=40,
+                    response_token_count=25,
+                    thoughts_token_count=30,
+                )
+            ),
+            LiveServerMessage(
+                tool_call=LiveServerToolCall(
+                    function_calls=[
+                        FunctionCall(
+                            id="call-1",
+                            name="HassTurnOn",
+                            args={"name": "kitchen light"},
+                        )
+                    ]
+                )
+            ),
+            TURN_COMPLETE,
+        ]
+    ]
+
+    with pytest.raises(ValueError, match="No LLM API configured"):
+        await conversation.async_converse(
+            hass, "hello", CONVERSATION_ID, Context(), agent_id=AGENT_ID
+        )
+
+    traces = trace.async_get_traces()
+    trace_obj = traces[-1]
+    events = trace_obj.as_dict().get("events", [])
+    stats_events = [
+        e["data"]["stats"]
+        for e in events
+        if e.get("event_type") == "agent_detail" and e.get("data", {}).get("stats")
+    ]
+    assert stats_events == [
+        {
+            "input_tokens": 100,
+            "cached_input_tokens": 40,
+            "output_tokens": 55,
+            "thought_tokens": 30,
+        }
+    ]
